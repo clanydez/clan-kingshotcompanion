@@ -1,0 +1,4 @@
+# Edit the three values below, then commit and redeploy.
+name=Your Name
+server=123
+alliance=ABC
