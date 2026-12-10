@@ -42,7 +42,7 @@ type CalendarEvent = {
 };
 
 async function fetchKingdom(kingdomId: string): Promise<KingdomData | null> {
-  const res = await fetch(`https://kingshot.net/api/kingdom-tracker?kingdomId=${encodeURIComponent(kingdomId)}`);
+  const res = await fetch(`/api/kingdom?kingdomId=${encodeURIComponent(kingdomId)}`);
   if (!res.ok) throw new Error("API request failed");
   const json = await res.json();
   const servers = json?.data?.servers;
@@ -51,7 +51,7 @@ async function fetchKingdom(kingdomId: string): Promise<KingdomData | null> {
 }
 
 async function fetchEvents(): Promise<CalendarEvent[]> {
-  const res = await fetch("https://kingshot.net/api/events");
+  const res = await fetch("/api/events");
   if (!res.ok) throw new Error("Events API failed");
   const json = await res.json();
   return json?.calendar?.events ?? [];
