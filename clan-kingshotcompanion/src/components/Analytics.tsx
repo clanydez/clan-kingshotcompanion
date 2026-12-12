@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Upload, Lock, Loader2, BarChart3, Users, Swords, Trophy } from "lucide-react";
+import { Upload, Lock, Loader2, BarChart3, Users, SkipForward, ArrowRightLeft } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import creatorFile from "../../creator.txt?raw";
 
@@ -18,25 +18,30 @@ function readCreator(raw: string) {
 const creator = readCreator(creatorFile);
 const UPLOAD_PASSWORD = creator.uploadpassword || creator.uploadPassword || "alohomora";
 
-type HuntRow = {
+type CascadeRow = {
   id?: number;
   hunt_start: string;
   trap: number;
-  rally_num: number;
-  captain: string;
+  seen_utc: string;
   player: string;
   player_id: string;
-  role: string;
-  troops: number;
-  infantry: number;
-  cavalry: number;
-  archers: number;
-  damage: number;
-  rally_damage: number;
+  skipped_rally_num: number;
+  skipped_captain: string;
+  skipped_captain_player_id: string;
+  skipped_rally_time_left_s: number;
+  joined_rally_num: number;
+  joined_captain: string;
+  joined_captain_player_id: string;
+  joined_rally_time_left_s: number;
+  march_s: number;
+  troops_of_room: number;
+  slots_free: number;
+  filled_anyway: string;
+  counted: string;
 };
 
 export function Analytics() {
-  const [rows, setRows] = useState<HuntRow[]>([]);
+  const [rows, setRows] = useState<CascadeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -51,13 +56,13 @@ export function Analytics() {
   async function loadData() {
     setLoading(true);
     const { data, error } = await supabase
-      .from("bear_hunts")
+      .from("bear_cascades")
       .select("*")
       .order("id", { ascending: false })
       .limit(5000);
 
     if (error) {
-      setError("Could not load data. Make sure the Supabase table is set up.");
+      setError("Could not load data. Make sure the bear_cascades table exists in Supabase.");
     } else {
       setRows(data || []);
       setError(null);
@@ -88,40 +93,41 @@ export function Analytics() {
       return;
     }
 
-    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/^\ufeff/, ""));
     const idx = (name: string) => headers.findIndex((h) => h.includes(name));
 
-    const parsed: Omit<HuntRow, "id">[] = [];
+    const parsed: Omit<CascadeRow, "id">[] = [];
     for (let i = 1; i < lines.length; i++) {
       const cols = lines[i].split(",");
-      const get = (name: string) => cols[idx(name)]?.trim() || "";
+      const get = (name: string) => (cols[idx(name)] || "").trim();
       const num = (name: string) => parseInt(get(name).replace(/,/g, ""), 10) || 0;
 
       parsed.push({
         hunt_start: get("hunt start"),
         trap: num("trap"),
-        rally_num: num("rally"),
-        captain: get("captain"),
+        seen_utc: get("seen"),
         player: get("player"),
         player_id: get("player id"),
-        role: get("role"),
-        troops: num("troops"),
-        infantry: num("infantry"),
-        cavalry: num("cavalry"),
-        archers: num("archers"),
-        damage: num("damage"),
-        rally_damage: num("rally damage"),
+        skipped_rally_num: num("skipped rally #"),
+        skipped_captain: get("skipped captain"),
+        skipped_captain_player_id: get("skipped captain player id"),
+        skipped_rally_time_left_s: num("skipped rally time left"),
+        joined_rally_num: num("joined rally #"),
+        joined_captain: get("joined captain"),
+        joined_captain_player_id: get("joined captain player id"),
+        joined_rally_time_left_s: num("joined rally time left"),
+        march_s: num("march"),
+        troops_of_room: num("troops of room"),
+        slots_free: num("slots free"),
+        filled_anyway: get("filled anyway"),
+        counted: get("counted"),
       });
     }
 
-    // Try to clear previous data. Ignore the error if the table is empty or policy blocks it on first upload.
-    const { error: delError } = await supabase.from("bear_hunts").delete().neq("id", 0);
-    if (delError && !delError.message.toLowerCase().includes("0 rows")) {
-      // Only stop if it's a real permission error and we expected data
-      console.warn("Delete warning:", delError.message);
-    }
+    // Clear previous cascade data
+    await supabase.from("bear_cascades").delete().neq("id", 0);
 
-    const { error } = await supabase.from("bear_hunts").insert(parsed);
+    const { error } = await supabase.from("bear_cascades").insert(parsed);
 
     if (error) {
       setError("Upload failed: " + error.message);
@@ -132,28 +138,48 @@ export function Analytics() {
     setPasswordOk(false);
   }
 
-  // Simple stats
-  const totalDamage = rows.reduce((s, r) => s + (r.damage || 0), 0);
+  // Stats
+  const totalCascades = rows.length;
   const uniquePlayers = new Set(rows.map((r) => r.player).filter(Boolean)).size;
-  const rallies = new Set(rows.map((r) => `${r.trap}-${r.rally_num}`)).size;
-  const captains = rows.filter((r) => r.role?.toLowerCase() === "captain");
+  const uniqueHunts = new Set(rows.map((r) => r.hunt_start).filter(Boolean)).size;
+  const filledAnyway = rows.filter((r) => r.filled_anyway?.toLowerCase() === "yes").length;
 
-  const playerDamage: Record<string, number> = {};
+  // Most skipped captains
+  const skippedCount: Record<string, number> = {};
   rows.forEach((r) => {
-    if (r.player && r.damage) {
-      playerDamage[r.player] = (playerDamage[r.player] || 0) + r.damage;
+    if (r.skipped_captain) {
+      skippedCount[r.skipped_captain] = (skippedCount[r.skipped_captain] || 0) + 1;
     }
   });
-  const topPlayers = Object.entries(playerDamage)
+  const topSkipped = Object.entries(skippedCount)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 10);
+
+  // Most joined captains
+  const joinedCount: Record<string, number> = {};
+  rows.forEach((r) => {
+    if (r.joined_captain) {
+      joinedCount[r.joined_captain] = (joinedCount[r.joined_captain] || 0) + 1;
+    }
+  });
+  const topJoined = Object.entries(joinedCount)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10);
+
+  // Average time left when skipped / joined
+  const avgSkippedTime = rows.length
+    ? Math.round(rows.reduce((s, r) => s + (r.skipped_rally_time_left_s || 0), 0) / rows.length)
+    : 0;
+  const avgJoinedTime = rows.length
+    ? Math.round(rows.reduce((s, r) => s + (r.joined_rally_time_left_s || 0), 0) / rows.length)
+    : 0;
 
   return (
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">Bear Hunt Analytics</h1>
-          <p className="mt-1 text-muted">Shared stats from the latest uploaded hunt data.</p>
+          <p className="mt-1 text-muted">Cascade stats — players who skipped one rally and joined another.</p>
         </div>
         <button
           onClick={() => setShowPassword(true)}
@@ -188,7 +214,7 @@ export function Analytics() {
 
       {passwordOk && (
         <div className="rounded-2xl border border-primary/30 bg-surface p-4">
-          <label className="block text-sm font-medium mb-2">Select CSV file</label>
+          <label className="block text-sm font-medium mb-2">Select cascade CSV file</label>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -196,45 +222,79 @@ export function Analytics() {
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
             className="text-sm"
           />
-          {uploading && <p className="mt-2 text-sm text-muted flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Uploading…</p>}
+          {uploading && (
+            <p className="mt-2 text-sm text-muted flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" /> Uploading…
+            </p>
+          )}
         </div>
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-muted"><Loader2 className="h-5 w-5 animate-spin" /> Loading stats…</div>
+        <div className="flex items-center gap-2 text-muted">
+          <Loader2 className="h-5 w-5 animate-spin" /> Loading stats…
+        </div>
       ) : rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 p-12 text-center">
           <BarChart3 className="mx-auto h-10 w-10 text-muted" />
-          <p className="mt-3 text-muted">No hunt data yet. Upload a CSV to generate stats.</p>
+          <p className="mt-3 text-muted">No cascade data yet. Upload a CSV to generate stats.</p>
         </div>
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat icon={Swords} label="Total Damage" value={totalDamage.toLocaleString()} />
+            <Stat icon={ArrowRightLeft} label="Cascades" value={totalCascades.toLocaleString()} />
             <Stat icon={Users} label="Players" value={uniquePlayers.toString()} />
-            <Stat icon={Trophy} label="Rallies" value={rallies.toString()} />
-            <Stat icon={Users} label="Captains" value={captains.length.toString()} />
+            <Stat icon={BarChart3} label="Hunts" value={uniqueHunts.toString()} />
+            <Stat icon={SkipForward} label="Filled Anyway" value={filledAnyway.toString()} />
           </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-4">
-            <h2 className="font-semibold mb-3">Top Damage Dealers</h2>
-            <ol className="space-y-2">
-              {topPlayers.map(([name, dmg], i) => (
-                <li key={name} className="flex items-center justify-between text-sm">
-                  <span className="flex items-center gap-2">
-                    <span className="text-muted w-5">{i + 1}.</span>
-                    <span>{name}</span>
-                  </span>
-                  <span className="font-medium tabular-nums">{dmg.toLocaleString()}</span>
-                </li>
-              ))}
-            </ol>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <h2 className="font-semibold mb-1">Avg time left when skipped</h2>
+              <p className="text-2xl font-semibold tabular-nums">{avgSkippedTime}s</p>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <h2 className="font-semibold mb-1">Avg time left when joined</h2>
+              <p className="text-2xl font-semibold tabular-nums">{avgJoinedTime}s</p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <h2 className="font-semibold mb-3">Most Skipped Captains</h2>
+              <ol className="space-y-2">
+                {topSkipped.map(([name, count], i) => (
+                  <li key={name} className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2">
+                      <span className="text-muted w-5">{i + 1}.</span>
+                      <span>{name}</span>
+                    </span>
+                    <span className="font-medium tabular-nums">{count}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <h2 className="font-semibold mb-3">Most Joined Captains</h2>
+              <ol className="space-y-2">
+                {topJoined.map(([name, count], i) => (
+                  <li key={name} className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2">
+                      <span className="text-muted w-5">{i + 1}.</span>
+                      <span>{name}</span>
+                    </span>
+                    <span className="font-medium tabular-nums">{count}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
 
           <p className="text-center text-xs text-muted">
-            Showing {rows.length} rows from the latest upload
+            Showing {rows.length} cascade events from the latest upload
           </p>
         </div>
       )}
@@ -242,7 +302,7 @@ export function Analytics() {
   );
 }
 
-function Stat({ icon: Icon, label, value }: { icon: typeof Swords; label: string; value: string }) {
+function Stat({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border bg-surface p-3">
       <Icon className="h-4 w-4 text-primary mb-1" />
