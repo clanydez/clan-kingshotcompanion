@@ -15,27 +15,8 @@ import {
   share,
 } from "../lib/plan";
 import { COPY, LANGS, detectLang, fill, langMeta, saveLang, type Copy, type Lang } from "../lib/i18n";
-import creatorFile from "../../creator.txt?raw";
 
 const STORAGE_KEY = "ks-bear-formation-v2";
-
-function readCreator(raw: string) {
-  const values: Record<string, string> = {};
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 0) continue;
-    values[trimmed.slice(0, eq).trim().toLowerCase()] = trimmed.slice(eq + 1).trim();
-  }
-  return {
-    name: values.name || "",
-    server: values.server || "",
-    alliance: (values.alliance || "").slice(0, 3).toUpperCase(),
-  };
-}
-
-const creator = readCreator(creatorFile);
 
 const TROOP_ICON = {
   infantry: Shield,
@@ -268,20 +249,6 @@ export function Ledger() {
         <FormationLine title={t.yourRally} counts={plan.rally} labels={t} />
         <FormationLine title={t.leftHome} counts={math.left} signed labels={t} />
       </Section>
-
-      {creator.name || creator.server || creator.alliance ? (
-        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 px-4 py-3 text-center text-sm text-muted backdrop-blur">
-          {creator.name ? <span>Created by: {creator.name}</span> : null}
-          {creator.name && (creator.server || creator.alliance) ? <span className="mx-2">·</span> : null}
-          {creator.server || creator.alliance ? (
-            <span>
-              {creator.server ? `#${creator.server}` : ""}
-              {creator.server && creator.alliance ? "  " : ""}
-              {creator.alliance}
-            </span>
-          ) : null}
-        </footer>
-      ) : null}
     </div>
   );
 }

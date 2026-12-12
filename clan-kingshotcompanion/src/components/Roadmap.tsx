@@ -145,7 +145,12 @@ export function Roadmap() {
   return (
     <div className="space-y-10">
       <header>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Kingdom Roadmap</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Kingdom Roadmap</h1>
+          <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-primary">
+            Work in Progress
+          </span>
+        </div>
         <p className="mt-1 text-muted">
           Kingdom unlock dates + current recurring events.
         </p>
