@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Upload, Lock, Loader2, BarChart3, Users, SkipForward, ArrowRightLeft } from "lucide-react";
+import { Upload, Lock, Loader2, BarChart3 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import creatorFile from "../../creator.txt?raw";
 
@@ -17,6 +17,11 @@ function readCreator(raw: string) {
 
 const creator = readCreator(creatorFile);
 const UPLOAD_PASSWORD = creator.uploadpassword || creator.uploadPassword || "alohomora";
+
+function formatShortDate(isoDate: string): string {
+  const d = new Date(isoDate + "T00:00:00Z");
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 type CascadeRow = {
   id?: number;
@@ -152,12 +157,6 @@ export function Analytics() {
     return matchesHunt && matchesTrap;
   });
 
-  // Stats (based on filtered rows)
-  const totalCascades = filteredRows.length;
-  const uniquePlayers = new Set(filteredRows.map((r) => r.player).filter(Boolean)).size;
-  const uniqueHunts = new Set(filteredRows.map((r) => r.hunt_start?.slice(0, 10)).filter(Boolean)).size;
-  const filledAnyway = filteredRows.filter((r) => r.filled_anyway?.toLowerCase() === "yes").length;
-
   // Most skipped captains
   const skippedCount: Record<string, number> = {};
   filteredRows.forEach((r) => {
@@ -167,7 +166,7 @@ export function Analytics() {
   });
   const topSkipped = Object.entries(skippedCount)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 10);
+    .slice(0, 5);
 
   // Most joined captains
   const joinedCount: Record<string, number> = {};
@@ -178,22 +177,14 @@ export function Analytics() {
   });
   const topJoined = Object.entries(joinedCount)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 10);
-
-  // Average time left when skipped / joined
-  const avgSkippedTime = filteredRows.length
-    ? Math.round(filteredRows.reduce((s, r) => s + (r.skipped_rally_time_left_s || 0), 0) / filteredRows.length)
-    : 0;
-  const avgJoinedTime = filteredRows.length
-    ? Math.round(filteredRows.reduce((s, r) => s + (r.joined_rally_time_left_s || 0), 0) / filteredRows.length)
-    : 0;
+    .slice(0, 5);
 
   return (
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">Bear Hunt Analytics</h1>
-          <p className="mt-1 text-muted">Cascade stats — players who skipped one rally and joined another.</p>
+          <p className="mt-1 text-muted">Cascade stats</p>
         </div>
         <button
           onClick={() => setShowPassword(true)}
@@ -282,8 +273,8 @@ export function Analytics() {
           {recentDate && (
             <p className="text-xs text-muted">
               {filter === "recent"
-                ? `Showing: ${recentDate}`
-                : `Showing last 5 hunts (${[...last5Dates].sort().reverse().join(", ")})`}
+                ? `Showing: ${formatShortDate(recentDate)}`
+                : `Showing last 5 hunts (${[...last5Dates].sort().reverse().map(formatShortDate).join(", ")})`}
             </p>
           )}
         </div>
@@ -300,24 +291,6 @@ export function Analytics() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat icon={ArrowRightLeft} label="Cascades" value={totalCascades.toLocaleString()} />
-            <Stat icon={Users} label="Players" value={uniquePlayers.toString()} />
-            <Stat icon={BarChart3} label="Hunts" value={uniqueHunts.toString()} />
-            <Stat icon={SkipForward} label="Filled Anyway" value={filledAnyway.toString()} />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h2 className="font-semibold mb-1">Avg time left when skipped</h2>
-              <p className="text-2xl font-semibold tabular-nums">{avgSkippedTime}s</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h2 className="font-semibold mb-1">Avg time left when joined</h2>
-              <p className="text-2xl font-semibold tabular-nums">{avgJoinedTime}s</p>
-            </div>
-          </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-border bg-surface p-4">
               <h2 className="font-semibold mb-3">Most Skipped Captains</h2>
@@ -355,16 +328,6 @@ export function Analytics() {
           </p>
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface p-3">
-      <Icon className="h-4 w-4 text-primary mb-1" />
-      <p className="text-xs text-muted">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }

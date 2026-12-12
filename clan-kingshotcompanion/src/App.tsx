@@ -110,6 +110,7 @@ function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
           description="Analytics and insights for bear hunts. Coming soon."
           icon={<BarChart3 className="h-6 w-6" />}
           onClick={() => onNavigate("analytics")}
+          badge="Work in Progress"
         />
       </div>
     </div>
