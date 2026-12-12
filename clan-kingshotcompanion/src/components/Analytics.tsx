@@ -114,8 +114,14 @@ export function Analytics() {
       });
     }
 
-    // Clear old data and insert new
-    await supabase.from("bear_hunts").delete().neq("id", 0);
+    // Clear previous data then insert the new upload
+    const { error: delError } = await supabase.from("bear_hunts").delete().neq("id", 0);
+    if (delError) {
+      setError("Could not clear old data. Make sure DELETE is allowed for the anon role in Supabase policies.");
+      setUploading(false);
+      return;
+    }
+
     const { error } = await supabase.from("bear_hunts").insert(parsed);
 
     if (error) {
