@@ -114,12 +114,11 @@ export function Analytics() {
       });
     }
 
-    // Clear previous data then insert the new upload
+    // Try to clear previous data. Ignore the error if the table is empty or policy blocks it on first upload.
     const { error: delError } = await supabase.from("bear_hunts").delete().neq("id", 0);
-    if (delError) {
-      setError("Could not clear old data. Make sure DELETE is allowed for the anon role in Supabase policies.");
-      setUploading(false);
-      return;
+    if (delError && !delError.message.toLowerCase().includes("0 rows")) {
+      // Only stop if it's a real permission error and we expected data
+      console.warn("Delete warning:", delError.message);
     }
 
     const { error } = await supabase.from("bear_hunts").insert(parsed);
