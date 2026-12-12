@@ -48,6 +48,8 @@ export function Analytics() {
   const [password, setPassword] = useState("");
   const [passwordOk, setPasswordOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"recent" | "last5">("recent");
+  const [trapFilter, setTrapFilter] = useState<"all" | "1" | "2">("all");
 
   useEffect(() => {
     loadData();
@@ -138,15 +140,27 @@ export function Analytics() {
     setPasswordOk(false);
   }
 
-  // Stats
-  const totalCascades = rows.length;
-  const uniquePlayers = new Set(rows.map((r) => r.player).filter(Boolean)).size;
-  const uniqueHunts = new Set(rows.map((r) => r.hunt_start).filter(Boolean)).size;
-  const filledAnyway = rows.filter((r) => r.filled_anyway?.toLowerCase() === "yes").length;
+  // Filter rows based on selection
+  const huntDates = [...new Set(rows.map((r) => r.hunt_start?.slice(0, 10)).filter(Boolean))].sort().reverse();
+  const recentDate = huntDates[0];
+  const last5Dates = new Set(huntDates.slice(0, 5));
+
+  const filteredRows = rows.filter((r) => {
+    const date = r.hunt_start?.slice(0, 10);
+    const matchesHunt = filter === "recent" ? date === recentDate : last5Dates.has(date);
+    const matchesTrap = trapFilter === "all" || String(r.trap) === trapFilter;
+    return matchesHunt && matchesTrap;
+  });
+
+  // Stats (based on filtered rows)
+  const totalCascades = filteredRows.length;
+  const uniquePlayers = new Set(filteredRows.map((r) => r.player).filter(Boolean)).size;
+  const uniqueHunts = new Set(filteredRows.map((r) => r.hunt_start?.slice(0, 10)).filter(Boolean)).size;
+  const filledAnyway = filteredRows.filter((r) => r.filled_anyway?.toLowerCase() === "yes").length;
 
   // Most skipped captains
   const skippedCount: Record<string, number> = {};
-  rows.forEach((r) => {
+  filteredRows.forEach((r) => {
     if (r.skipped_captain) {
       skippedCount[r.skipped_captain] = (skippedCount[r.skipped_captain] || 0) + 1;
     }
@@ -157,7 +171,7 @@ export function Analytics() {
 
   // Most joined captains
   const joinedCount: Record<string, number> = {};
-  rows.forEach((r) => {
+  filteredRows.forEach((r) => {
     if (r.joined_captain) {
       joinedCount[r.joined_captain] = (joinedCount[r.joined_captain] || 0) + 1;
     }
@@ -167,11 +181,11 @@ export function Analytics() {
     .slice(0, 10);
 
   // Average time left when skipped / joined
-  const avgSkippedTime = rows.length
-    ? Math.round(rows.reduce((s, r) => s + (r.skipped_rally_time_left_s || 0), 0) / rows.length)
+  const avgSkippedTime = filteredRows.length
+    ? Math.round(filteredRows.reduce((s, r) => s + (r.skipped_rally_time_left_s || 0), 0) / filteredRows.length)
     : 0;
-  const avgJoinedTime = rows.length
-    ? Math.round(rows.reduce((s, r) => s + (r.joined_rally_time_left_s || 0), 0) / rows.length)
+  const avgJoinedTime = filteredRows.length
+    ? Math.round(filteredRows.reduce((s, r) => s + (r.joined_rally_time_left_s || 0), 0) / filteredRows.length)
     : 0;
 
   return (
@@ -231,6 +245,49 @@ export function Analytics() {
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
+
+      {rows.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setFilter("recent")}
+              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                filter === "recent" ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-surface-2"
+              }`}
+            >
+              Recent Hunt
+            </button>
+            <button
+              onClick={() => setFilter("last5")}
+              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                filter === "last5" ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-surface-2"
+              }`}
+            >
+              Last 5 Hunts
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(["all", "1", "2"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTrapFilter(t)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                  trapFilter === t ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface hover:bg-surface-2"
+                }`}
+              >
+                {t === "all" ? "Both Traps" : `Trap ${t}`}
+              </button>
+            ))}
+          </div>
+          {recentDate && (
+            <p className="text-xs text-muted">
+              {filter === "recent"
+                ? `Showing: ${recentDate}`
+                : `Showing last 5 hunts (${[...last5Dates].sort().reverse().join(", ")})`}
+            </p>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center gap-2 text-muted">
@@ -294,7 +351,7 @@ export function Analytics() {
           </div>
 
           <p className="text-center text-xs text-muted">
-            Showing {rows.length} cascade events from the latest upload
+            Showing {filteredRows.length} cascade events
           </p>
         </div>
       )}
