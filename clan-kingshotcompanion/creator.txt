@@ -1,4 +1,5 @@
-# Edit the three values below, then commit and redeploy.
+# Edit the values below, then commit and redeploy.
 name=Clandestine
 server=2436
 alliance=DND
+uploadPassword=alohomora
