@@ -3,3 +3,4 @@ name=Clandestine
 server=2436
 alliance=DND
 uploadPassword=alohomora
+version=v0.3.2b

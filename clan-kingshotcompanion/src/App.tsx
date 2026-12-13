@@ -4,26 +4,20 @@ import { Ledger } from "./components/Ledger";
 import { Roadmap } from "./components/Roadmap";
 import { Analytics } from "./components/Analytics";
 import creatorFile from "../creator.txt?raw";
+import textsFile from "../config/texts.ini?raw";
+import { parseIni } from "./lib/config";
 
 type View = "home" | "bear" | "roadmap" | "analytics";
 
-function readCreator(raw: string) {
-  const values: Record<string, string> = {};
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 0) continue;
-    values[trimmed.slice(0, eq).trim().toLowerCase()] = trimmed.slice(eq + 1).trim();
-  }
-  return {
-    name: values.name || "",
-    server: values.server || "",
-    alliance: (values.alliance || "").slice(0, 3).toUpperCase(),
-  };
-}
+const creatorRaw = parseIni(creatorFile);
+const texts = parseIni(textsFile);
 
-const creator = readCreator(creatorFile);
+const creator = {
+  name: creatorRaw.name || "",
+  server: creatorRaw.server || "",
+  alliance: (creatorRaw.alliance || "").slice(0, 3).toUpperCase(),
+  version: creatorRaw.version || "",
+};
 
 export default function App() {
   const [view, setView] = useState<View>("home");
@@ -76,7 +70,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
       className="mb-6 inline-flex items-center gap-2.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-base font-medium text-fg hover:bg-surface-2 transition-colors"
     >
       <ArrowLeft className="h-5 w-5" />
-      Back to home
+      {texts["back.home"] || "Back to home"}
     </button>
   );
 }
@@ -86,31 +80,34 @@ function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
     <div className="space-y-8">
       <header className="text-center">
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          Kingshot Tools
+          {texts["app.title"] || "Kingshot Tools"}
         </h1>
-        <p className="mt-2 text-muted">Choose a tool to get started</p>
+        {creator.version && (
+          <p className="mt-1 text-sm text-muted">{creator.version}</p>
+        )}
+        <p className="mt-2 text-muted">{texts["app.subtitle"] || "Choose a tool to get started"}</p>
       </header>
 
       <div className="grid gap-4">
         <ToolCard
-          title="Bear Hunt Formation"
-          description="Plan bear hunt marches, rally leaders, and troop ratios."
+          title={texts["menu.bear.title"] || "Bear Hunt Formation"}
+          description={texts["menu.bear.desc"] || "Plan bear hunt marches, rally leaders, and troop ratios."}
           icon={<Swords className="h-6 w-6" />}
           onClick={() => onNavigate("bear")}
         />
         <ToolCard
-          title="Kingdom Roadmap"
-          description="See your kingdom’s timeline: hero generations, Truegold, events, and more."
+          title={texts["menu.roadmap.title"] || "Kingdom Roadmap"}
+          description={texts["menu.roadmap.desc"] || "See your kingdom’s timeline: hero generations, Truegold, events, and more."}
           icon={<Map className="h-6 w-6" />}
           onClick={() => onNavigate("roadmap")}
-          badge="Work in Progress"
+          badge={texts["menu.roadmap.badge"] || "Work in Progress"}
         />
         <ToolCard
-          title="Bear Hunt Analytics"
-          description="Analytics and insights for bear hunts. Coming soon."
+          title={texts["menu.analytics.title"] || "Bear Hunt Analytics"}
+          description={texts["menu.analytics.desc"] || "Analytics and insights for bear hunts."}
           icon={<BarChart3 className="h-6 w-6" />}
           onClick={() => onNavigate("analytics")}
-          badge="Work in Progress"
+          badge={texts["menu.analytics.badge"] || "Work in Progress"}
         />
       </div>
     </div>

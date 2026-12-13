@@ -2,20 +2,11 @@ import { useEffect, useState } from "react";
 import { Upload, Lock, Loader2, BarChart3 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import creatorFile from "../../creator.txt?raw";
+import textsFile from "../../config/texts.ini?raw";
+import { parseIni } from "../lib/config";
 
-function readCreator(raw: string) {
-  const values: Record<string, string> = {};
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 0) continue;
-    values[trimmed.slice(0, eq).trim().toLowerCase()] = trimmed.slice(eq + 1).trim();
-  }
-  return values;
-}
-
-const creator = readCreator(creatorFile);
+const creator = parseIni(creatorFile);
+const texts = parseIni(textsFile);
 const UPLOAD_PASSWORD = creator.uploadpassword || creator.uploadPassword || "alohomora";
 
 function formatShortDate(isoDate: string): string {
@@ -183,15 +174,15 @@ export function Analytics() {
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Bear Hunt Analytics</h1>
-          <p className="mt-1 text-muted">Cascade stats</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">{texts["analytics.title"] || "Bear Hunt Analytics"}</h1>
+          <p className="mt-1 text-muted">{texts["analytics.subtitle"] || "Cascade stats"}</p>
         </div>
         <button
           onClick={() => setShowPassword(true)}
           className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm hover:bg-surface-2"
         >
           <Upload className="h-4 w-4" />
-          Upload
+          {texts["analytics.upload"] || "Upload"}
         </button>
       </header>
 
@@ -199,7 +190,7 @@ export function Analytics() {
         <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <Lock className="h-4 w-4" />
-            Enter password to upload
+            {texts["analytics.passwordPrompt"] || "Enter password to upload"}
           </div>
           <div className="flex gap-2">
             <input
@@ -211,7 +202,7 @@ export function Analytics() {
               className="flex-1 rounded-xl border border-border bg-bg px-3 py-2 text-sm"
             />
             <button onClick={checkPassword} className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-fg">
-              Unlock
+              {texts["analytics.unlock"] || "Unlock"}
             </button>
           </div>
         </div>
@@ -219,7 +210,7 @@ export function Analytics() {
 
       {passwordOk && (
         <div className="rounded-2xl border border-primary/30 bg-surface p-4">
-          <label className="block text-sm font-medium mb-2">Select cascade CSV file</label>
+          <label className="block text-sm font-medium mb-2">{texts["analytics.selectFile"] || "Select cascade CSV file"}</label>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -246,7 +237,7 @@ export function Analytics() {
                 filter === "recent" ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-surface-2"
               }`}
             >
-              Recent Hunt
+              {texts["analytics.recentHunt"] || "Recent Hunt"}
             </button>
             <button
               onClick={() => setFilter("last5")}
@@ -266,14 +257,14 @@ export function Analytics() {
                   trapFilter === t ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface hover:bg-surface-2"
                 }`}
               >
-                {t === "all" ? "Both Traps" : `Trap ${t}`}
+                {t === "all" ? (texts["analytics.bothTraps"] || "Both Traps") : `${texts["analytics.trap"] || "Trap"} ${t}`}
               </button>
             ))}
           </div>
           {recentDate && (
             <p className="text-xs text-muted">
               {filter === "recent"
-                ? `Showing: ${formatShortDate(recentDate)}`
+                ? `${texts["analytics.showing"] || "Showing:"} ${formatShortDate(recentDate)}`
                 : `Showing last 5 hunts (${[...last5Dates].sort().reverse().map(formatShortDate).join(", ")})`}
             </p>
           )}
@@ -287,39 +278,41 @@ export function Analytics() {
       ) : rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 p-12 text-center">
           <BarChart3 className="mx-auto h-10 w-10 text-muted" />
-          <p className="mt-3 text-muted">No cascade data yet. Upload a CSV to generate stats.</p>
+          <p className="mt-3 text-muted">{texts["analytics.noData"] || "No cascade data yet. Upload a CSV to generate stats."}</p>
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h2 className="font-semibold mb-3">Most Skipped Captains</h2>
-              <ol className="space-y-2">
-                {topSkipped.map(([name, count], i) => (
-                  <li key={name} className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-2">
-                      <span className="text-muted w-5">{i + 1}.</span>
-                      <span>{name}</span>
-                    </span>
-                    <span className="font-medium tabular-nums">{count}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h2 className="font-semibold mb-3">Most Joined Captains</h2>
-              <ol className="space-y-2">
-                {topJoined.map(([name, count], i) => (
-                  <li key={name} className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-2">
-                      <span className="text-muted w-5">{i + 1}.</span>
-                      <span>{name}</span>
-                    </span>
-                    <span className="font-medium tabular-nums">{count}</span>
-                  </li>
-                ))}
-              </ol>
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <h2 className="font-semibold mb-4">{texts["analytics.rallyLeaders"] || "Rally Leaders"}</h2>
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.mostSkipped"] || "Most Skipped"}</h3>
+                <ol className="space-y-2">
+                  {topSkipped.map(([name, count], i) => (
+                    <li key={name} className="flex items-center justify-between text-sm">
+                      <span className="flex items-center gap-2">
+                        <span className="text-muted w-5">{i + 1}.</span>
+                        <span>{name}</span>
+                      </span>
+                      <span className="font-medium tabular-nums">{count}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.toJoin"] || "To Join"}</h3>
+                <ol className="space-y-2">
+                  {topJoined.map(([name, count], i) => (
+                    <li key={name} className="flex items-center justify-between text-sm">
+                      <span className="flex items-center gap-2">
+                        <span className="text-muted w-5">{i + 1}.</span>
+                        <span>{name}</span>
+                      </span>
+                      <span className="font-medium tabular-nums">{count}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
           </div>
 
