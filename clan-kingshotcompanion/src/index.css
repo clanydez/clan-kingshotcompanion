@@ -5,6 +5,9 @@
 :root {
   --color-primary: #d64545;
 }
+
+html {
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -33,7 +36,7 @@ button:not(:disabled),
 }
 
 :focus-visible {
-  outline: 2px solid #d64545;
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
