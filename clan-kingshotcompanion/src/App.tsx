@@ -38,6 +38,9 @@ export default function App() {
   useEffect(() => {
     document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
     document.documentElement.style.setProperty("--color-primary", theme);
+    // Light text on darker primaries, dark text on lighter ones
+    const light = ["#f59e0b", "#10b981", "#0ea5e9"].includes(theme);
+    document.documentElement.style.setProperty("--color-primary-fg", light ? "#0c0a09" : "#fafafa");
   }, [theme]);
 
   useEffect(() => {
