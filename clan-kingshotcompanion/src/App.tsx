@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { ArrowLeft, BarChart3, Map, Swords } from "lucide-react";
 import { Ledger } from "./components/Ledger";
 import { Roadmap } from "./components/Roadmap";
@@ -21,6 +21,10 @@ const creator = {
 
 export default function App() {
   const [view, setView] = useState<View>("home");
+
+  useEffect(() => {
+    document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
+  }, []);
 
   return (
     <>
@@ -80,7 +84,7 @@ function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
     <div className="space-y-8">
       <header className="text-center">
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          {texts["app.title"] || "Kingshot Tools"}
+          {texts["app.title"] || texts["site.title"] || "Kingshot Tools"}
         </h1>
         {creator.version && (
           <p className="mt-1 text-sm text-muted">{creator.version}</p>
