@@ -154,7 +154,6 @@ export function Analytics() {
     ? Math.round(filtered.reduce((s, h) => s + h.fought, 0) / filtered.length)
     : 0;
 
-  // Aggregates for detail views
   const playerDamage: Record<string, number> = {};
   const playerLed: Record<string, number> = {};
   const playerJoined: Record<string, number> = {};
@@ -179,25 +178,20 @@ export function Analytics() {
       led: playerLed[player] || 0,
       joined: playerJoined[player] || 0,
     }))
-    .sort((a, b) => b.damage - a.damage);
+    .sort((a, b) => b.damage - a.damage)
+    .slice(0, 10);
 
-  // Violation / cascade aggregates per player
-  const violByPlayer: Record<string, { skipped: number; wrongHero: number; overCap: number }> = {};
+  const violByPlayer: Record<string, { skipped: number; wrongHero: number }> = {};
   allViolations.forEach((v) => {
-    if (!violByPlayer[v.player]) violByPlayer[v.player] = { skipped: 0, wrongHero: 0, overCap: 0 };
+    if (!violByPlayer[v.player]) violByPlayer[v.player] = { skipped: 0, wrongHero: 0 };
     if (v.rule === "skipped_rally") violByPlayer[v.player].skipped++;
     else if (v.rule === "wrong_hero") violByPlayer[v.player].wrongHero++;
-    else if (v.rule === "over_cap") violByPlayer[v.player].overCap++;
-  });
-  const cascadeByPlayer: Record<string, number> = {};
-  allCascades.forEach((c) => {
-    if (c.player) cascadeByPlayer[c.player] = (cascadeByPlayer[c.player] || 0) + 1;
   });
   const violList = Object.entries(violByPlayer)
-    .map(([player, counts]) => ({ player, ...counts }))
-    .sort((a, b) => b.skipped + b.wrongHero - (a.skipped + a.wrongHero));
+    .map(([player, counts]) => ({ player, ...counts, total: counts.skipped + counts.wrongHero }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 10);
 
-  // Hunts joined per player (count of hunts where they appear in members)
   const huntsJoined: Record<string, number> = {};
   filtered.forEach((h) => {
     h.members.forEach((m) => {
@@ -205,8 +199,9 @@ export function Analytics() {
     });
   });
   const participantsList = Object.entries(huntsJoined)
-    .map(([player, count]) => ({ player, count }))
-    .sort((a, b) => b.count - a.count);
+    .map(([player, count]) => ({ player, hunts: count, led: playerLed[player] || 0 }))
+    .sort((a, b) => b.hunts - a.hunts || b.led - a.led)
+    .slice(0, 10);
 
   const skippedCount: Record<string, number> = {};
   const joinedCount: Record<string, number> = {};
@@ -351,23 +346,23 @@ export function Analytics() {
               open={open === "dmg"}
               onToggle={() => toggle("dmg")}
             >
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-3 -mx-1 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-muted border-b border-border">
-                      <th className="pb-2 font-medium">Name</th>
+                    <tr className="text-left text-xs text-muted">
+                      <th className="pb-2 font-medium pl-1">Name</th>
                       <th className="pb-2 font-medium text-right">Damage</th>
                       <th className="pb-2 font-medium text-right">Lead</th>
-                      <th className="pb-2 font-medium text-right">Joined</th>
+                      <th className="pb-2 font-medium text-right pr-1">Joined</th>
                     </tr>
                   </thead>
                   <tbody>
                     {topDamage.map((u) => (
-                      <tr key={u.player} className="border-b border-border/50">
-                        <td className="py-1.5">{u.player}</td>
-                        <td className="py-1.5 text-right tabular-nums">{formatBig(u.damage)}</td>
-                        <td className="py-1.5 text-right tabular-nums">{u.led}</td>
-                        <td className="py-1.5 text-right tabular-nums">{u.joined}</td>
+                      <tr key={u.player} className="border-t border-border/40">
+                        <td className="py-2 pl-1">{u.player}</td>
+                        <td className="py-2 text-right tabular-nums">{formatBig(u.damage)}</td>
+                        <td className="py-2 text-right tabular-nums">{u.led}</td>
+                        <td className="py-2 text-right tabular-nums pr-1">{u.joined}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -381,21 +376,21 @@ export function Analytics() {
               open={open === "viol"}
               onToggle={() => toggle("viol")}
             >
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-3 -mx-1 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-muted border-b border-border">
-                      <th className="pb-2 font-medium">Name</th>
+                    <tr className="text-left text-xs text-muted">
+                      <th className="pb-2 font-medium pl-1">Name</th>
                       <th className="pb-2 font-medium text-right">Rally Skipped</th>
-                      <th className="pb-2 font-medium text-right">Wrong Hero</th>
+                      <th className="pb-2 font-medium text-right pr-1">Wrong Hero</th>
                     </tr>
                   </thead>
                   <tbody>
                     {violList.map((v) => (
-                      <tr key={v.player} className="border-b border-border/50">
-                        <td className="py-1.5">{v.player}</td>
-                        <td className="py-1.5 text-right tabular-nums">{v.skipped}</td>
-                        <td className="py-1.5 text-right tabular-nums">{v.wrongHero}</td>
+                      <tr key={v.player} className="border-t border-border/40">
+                        <td className="py-2 pl-1">{v.player}</td>
+                        <td className="py-2 text-right tabular-nums">{v.skipped}</td>
+                        <td className="py-2 text-right tabular-nums pr-1">{v.wrongHero}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -409,19 +404,21 @@ export function Analytics() {
               open={open === "part"}
               onToggle={() => toggle("part")}
             >
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-3 -mx-1 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs text-muted border-b border-border">
-                      <th className="pb-2 font-medium">Name</th>
+                    <tr className="text-left text-xs text-muted">
+                      <th className="pb-2 font-medium pl-1">Name</th>
                       <th className="pb-2 font-medium text-right">Hunts Joined</th>
+                      <th className="pb-2 font-medium text-right pr-1">Rallies Led</th>
                     </tr>
                   </thead>
                   <tbody>
                     {participantsList.map((p) => (
-                      <tr key={p.player} className="border-b border-border/50">
-                        <td className="py-1.5">{p.player}</td>
-                        <td className="py-1.5 text-right tabular-nums">{p.count}</td>
+                      <tr key={p.player} className="border-t border-border/40">
+                        <td className="py-2 pl-1">{p.player}</td>
+                        <td className="py-2 text-right tabular-nums">{p.hunts}</td>
+                        <td className="py-2 text-right tabular-nums pr-1">{p.led}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -436,9 +433,9 @@ export function Analytics() {
               <div>
                 <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.mostSkipped"] || "Most Skipped"}</h3>
                 <ol className="space-y-2">
-                  {topSkipped.map(([name, count], i) => (
+                  {topSkipped.map(([name, count]) => (
                     <li key={name} className="flex items-center justify-between text-sm">
-                      <span>{i + 1}. {name}</span>
+                      <span>{name}</span>
                       <span className="font-medium tabular-nums">{count}</span>
                     </li>
                   ))}
@@ -447,9 +444,9 @@ export function Analytics() {
               <div>
                 <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.toJoin"] || "To Join"}</h3>
                 <ol className="space-y-2">
-                  {topJoined.map(([name, count], i) => (
+                  {topJoined.map(([name, count]) => (
                     <li key={name} className="flex items-center justify-between text-sm">
-                      <span>{i + 1}. {name}</span>
+                      <span>{name}</span>
                       <span className="font-medium tabular-nums">{count}</span>
                     </li>
                   ))}
@@ -477,7 +474,7 @@ function Expandable({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl bg-surface-2/60 p-3">
+    <div className="rounded-xl bg-surface-2/70 p-3">
       <button onClick={onToggle} className="flex w-full items-center justify-between text-left">
         <div>
           <p className="text-xs text-muted">{label}</p>
