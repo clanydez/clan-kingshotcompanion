@@ -358,7 +358,7 @@ export function Analytics() {
                   </thead>
                   <tbody>
                     {topDamage.map((u) => (
-                      <tr key={u.player} className="border-t border-border/40">
+                      <tr key={u.player} className="border-t border-primary/20">
                         <td className="py-2 pl-1">{u.player}</td>
                         <td className="py-2 text-right tabular-nums">{formatBig(u.damage)}</td>
                         <td className="py-2 text-right tabular-nums">{u.led}</td>
@@ -387,7 +387,7 @@ export function Analytics() {
                   </thead>
                   <tbody>
                     {violList.map((v) => (
-                      <tr key={v.player} className="border-t border-border/40">
+                      <tr key={v.player} className="border-t border-primary/20">
                         <td className="py-2 pl-1">{v.player}</td>
                         <td className="py-2 text-right tabular-nums">{v.skipped}</td>
                         <td className="py-2 text-right tabular-nums pr-1">{v.wrongHero}</td>
@@ -415,7 +415,7 @@ export function Analytics() {
                   </thead>
                   <tbody>
                     {participantsList.map((p) => (
-                      <tr key={p.player} className="border-t border-border/40">
+                      <tr key={p.player} className="border-t border-primary/20">
                         <td className="py-2 pl-1">{p.player}</td>
                         <td className="py-2 text-right tabular-nums">{p.hunts}</td>
                         <td className="py-2 text-right tabular-nums pr-1">{p.led}</td>

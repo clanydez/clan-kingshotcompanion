@@ -6,6 +6,7 @@ import { Analytics } from "./components/Analytics";
 import creatorFile from "../creator.txt?raw";
 import textsFile from "../config/texts.ini?raw";
 import { parseIni } from "./lib/config";
+import { applyTheme } from "./lib/theme";
 import { COPY, LANGS, detectLang, langMeta, saveLang, type Lang } from "./lib/i18n";
 
 type View = "home" | "bear" | "roadmap" | "analytics";
@@ -37,12 +38,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
-    document.documentElement.style.setProperty("--color-primary", theme);
-    const lightAccents = ["#f59e0b", "#10b981", "#0ea5e9"];
-    document.documentElement.style.setProperty(
-      "--color-primary-fg",
-      lightAccents.includes(theme) ? "#0c0a09" : "#fafafa"
-    );
+    applyTheme(theme);
   }, [theme]);
 
   useEffect(() => {
