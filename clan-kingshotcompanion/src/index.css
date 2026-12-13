@@ -3,14 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --color-primary: #d64545;
-  --color-primary-fg: #1a0808;
-  --color-bg: #10080a;
-  --color-surface: #1a0e11;
-  --color-surface-2: #261418;
-  --color-fg: #f7eeed;
-  --color-muted: #c4a3a6;
-  --color-border: #3f2428;
+  --color-primary: #e11d48;
+  --color-primary-fg: #fafafa;
+  --color-bg: #0c0a09;
+  --color-surface: #1c1917;
+  --color-surface-2: #292524;
+  --color-fg: #fafaf9;
+  --color-muted: #a8a29e;
+  --color-border: #44403c;
 }
 
 html {
@@ -28,29 +28,25 @@ body {
   line-height: 1.5;
 }
 
-h1,
-h2 {
-  text-wrap: balance;
-}
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
 
-p {
-  text-wrap: pretty;
-}
-
-button:not(:disabled),
-[role="button"]:not(:disabled) {
-  cursor: pointer;
-}
+button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
+/* Subtle primary tint on interactive surfaces */
+.bg-primary\/15 { background-color: color-mix(in srgb, var(--color-primary) 15%, transparent); }
+.bg-primary\/20 { background-color: color-mix(in srgb, var(--color-primary) 20%, transparent); }
+.bg-primary\/25 { background-color: color-mix(in srgb, var(--color-primary) 25%, transparent); }
+.border-primary\/40 { border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); }
+.border-primary\/60 { border-color: color-mix(in srgb, var(--color-primary) 60%, transparent); }
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

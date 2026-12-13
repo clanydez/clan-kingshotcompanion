@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, BarChart3, Map, Palette, Swords } from "lucide-react";
 import { Ledger } from "./components/Ledger";
 import { Roadmap } from "./components/Roadmap";
@@ -11,12 +11,12 @@ import { COPY, LANGS, detectLang, langMeta, saveLang, type Lang } from "./lib/i1
 type View = "home" | "bear" | "roadmap" | "analytics";
 
 const THEMES = [
-  { id: "crimson", color: "#d64545", label: "Crimson" },
+  { id: "rose", color: "#e11d48", label: "Rose" },
   { id: "amber", color: "#f59e0b", label: "Amber" },
   { id: "emerald", color: "#10b981", label: "Emerald" },
   { id: "sky", color: "#0ea5e9", label: "Sky" },
   { id: "violet", color: "#8b5cf6", label: "Violet" },
-  { id: "rose", color: "#f43f5e", label: "Rose" },
+  { id: "indigo", color: "#6366f1", label: "Indigo" },
 ];
 
 const creatorRaw = parseIni(creatorFile);
@@ -38,9 +38,11 @@ export default function App() {
   useEffect(() => {
     document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
     document.documentElement.style.setProperty("--color-primary", theme);
-    // Light text on darker primaries, dark text on lighter ones
-    const light = ["#f59e0b", "#10b981", "#0ea5e9"].includes(theme);
-    document.documentElement.style.setProperty("--color-primary-fg", light ? "#0c0a09" : "#fafafa");
+    const lightAccents = ["#f59e0b", "#10b981", "#0ea5e9"];
+    document.documentElement.style.setProperty(
+      "--color-primary-fg",
+      lightAccents.includes(theme) ? "#0c0a09" : "#fafafa"
+    );
   }, [theme]);
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export default function App() {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-xl px-4 py-8 pb-28 sm:py-12 sm:pb-28">
+      <main className="mx-auto w-full max-w-xl px-4 py-8 pb-28 sm:py-12">
         {view === "home" && (
           <Home
             onNavigate={setView}
@@ -90,7 +92,7 @@ export default function App() {
       </main>
 
       {(creator.name || creator.server || creator.alliance) && (
-        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 px-4 py-3 text-center text-sm text-muted backdrop-blur">
+        <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/90 px-4 py-3 text-center text-sm text-muted backdrop-blur">
           {creator.name ? <span>Created by: {creator.name}</span> : null}
           {creator.name && (creator.server || creator.alliance) ? <span className="mx-2">·</span> : null}
           {creator.server || creator.alliance ? (
@@ -252,4 +254,3 @@ function ToolCard({
     </button>
   );
 }
-
