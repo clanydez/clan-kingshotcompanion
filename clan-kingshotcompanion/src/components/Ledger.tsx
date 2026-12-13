@@ -1,3 +1,4 @@
+import { useLanguage } from "../lib/language";
 import { useEffect, useState, type ReactNode } from "react";
 import { Crosshair, RotateCcw, Shield, Swords } from "lucide-react";
 import {
@@ -14,8 +15,9 @@ import {
   sanitizePlan,
   share,
 } from "../lib/plan";
-import { COPY, LANGS, detectLang, fill, langMeta, saveLang, type Copy, type Lang } from "../lib/i18n";
+import { COPY, LANGS, fill, langMeta, type Copy, type Lang } from "../lib/i18n";
 
+const { lang } = useLanguage();
 const STORAGE_KEY = "ks-bear-formation-v2";
 
 const TROOP_ICON = {
@@ -49,15 +51,7 @@ function loadPlan(): PlanInput | null {
 export function Ledger() {
   const [plan, setPlan] = useState<PlanInput>(DEFAULT);
   const [ready, setReady] = useState(false);
-  const [lang, setLang] = useState<Lang>("en");
   const t = COPY[lang];
-
-  useEffect(() => {
-    const saved = loadPlan();
-    if (saved) setPlan(saved);
-    setLang(detectLang());
-    setReady(true);
-  }, []);
 
   useEffect(() => {
     if (!ready) return;
@@ -73,7 +67,6 @@ export function Ledger() {
 
   function chooseLang(next: Lang) {
     setLang(next);
-    saveLang(next);
   }
 
   const math = computePlan(plan);
