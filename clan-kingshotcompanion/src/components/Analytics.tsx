@@ -172,11 +172,41 @@ export function Analytics() {
     allCascades.push(...h.cascades);
   });
 
-  const topDamage = Object.entries(playerDamage).sort((a, b) => b[1] - a[1]).slice(0, 15);
-  const topRallyUsers = Object.keys({ ...playerLed, ...playerJoined })
-    .map((p) => ({ player: p, led: playerLed[p] || 0, joined: playerJoined[p] || 0 }))
-    .sort((a, b) => b.led + b.joined - (a.led + a.joined))
-    .slice(0, 15);
+  const topDamage = Object.entries(playerDamage)
+    .map(([player, damage]) => ({
+      player,
+      damage,
+      led: playerLed[player] || 0,
+      joined: playerJoined[player] || 0,
+    }))
+    .sort((a, b) => b.damage - a.damage);
+
+  // Violation / cascade aggregates per player
+  const violByPlayer: Record<string, { skipped: number; wrongHero: number; overCap: number }> = {};
+  allViolations.forEach((v) => {
+    if (!violByPlayer[v.player]) violByPlayer[v.player] = { skipped: 0, wrongHero: 0, overCap: 0 };
+    if (v.rule === "skipped_rally") violByPlayer[v.player].skipped++;
+    else if (v.rule === "wrong_hero") violByPlayer[v.player].wrongHero++;
+    else if (v.rule === "over_cap") violByPlayer[v.player].overCap++;
+  });
+  const cascadeByPlayer: Record<string, number> = {};
+  allCascades.forEach((c) => {
+    if (c.player) cascadeByPlayer[c.player] = (cascadeByPlayer[c.player] || 0) + 1;
+  });
+  const violList = Object.entries(violByPlayer)
+    .map(([player, counts]) => ({ player, ...counts }))
+    .sort((a, b) => b.skipped + b.wrongHero - (a.skipped + a.wrongHero));
+
+  // Hunts joined per player (count of hunts where they appear in members)
+  const huntsJoined: Record<string, number> = {};
+  filtered.forEach((h) => {
+    h.members.forEach((m) => {
+      if (m.player) huntsJoined[m.player] = (huntsJoined[m.player] || 0) + 1;
+    });
+  });
+  const participantsList = Object.entries(huntsJoined)
+    .map(([player, count]) => ({ player, count }))
+    .sort((a, b) => b.count - a.count);
 
   const skippedCount: Record<string, number> = {};
   const joinedCount: Record<string, number> = {};
@@ -312,54 +342,92 @@ export function Analytics() {
         </div>
       ) : filtered.length > 0 ? (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-surface p-4">
-            <h2 className="font-semibold mb-3">Alliance Total</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <Expandable label="Damage" value={formatBig(totalDamage)} open={open === "dmg"} onToggle={() => toggle("dmg")}>
-                <ol className="mt-2 space-y-1 text-sm">
-                  {topDamage.map(([name, dmg], i) => (
-                    <li key={name} className="flex justify-between">
-                      <span>{i + 1}. {name}</span>
-                      <span className="tabular-nums">{formatBig(dmg)}</span>
-                    </li>
-                  ))}
-                </ol>
-              </Expandable>
-              <Expandable label="Rallies" value={totalRallies.toLocaleString()} open={open === "rallies"} onToggle={() => toggle("rallies")}>
-                <ol className="mt-2 space-y-1 text-sm">
-                  {topRallyUsers.map((u, i) => (
-                    <li key={u.player} className="flex justify-between">
-                      <span>{i + 1}. {u.player}</span>
-                      <span className="tabular-nums text-muted">L{u.led} / J{u.joined}</span>
-                    </li>
-                  ))}
-                </ol>
-              </Expandable>
-              <Expandable label="Violations" value={totalViolations.toLocaleString()} open={open === "viol"} onToggle={() => toggle("viol")}>
-                <div className="mt-2 space-y-1 text-sm max-h-48 overflow-y-auto">
-                  {allViolations.slice(0, 30).map((v, i) => (
-                    <div key={i} className="flex justify-between gap-2">
-                      <span className="truncate">{v.player}</span>
-                      <span className="text-muted shrink-0">{v.rule}</span>
-                    </div>
-                  ))}
-                  {allViolations.length > 30 && <p className="text-xs text-muted">+{allViolations.length - 30} more</p>}
-                </div>
-              </Expandable>
-              <Expandable label="Cascades" value={totalCascades.toLocaleString()} open={open === "casc"} onToggle={() => toggle("casc")}>
-                <div className="mt-2 space-y-1 text-sm max-h-48 overflow-y-auto">
-                  {allCascades.slice(0, 20).map((c, i) => (
-                    <div key={i} className="text-xs">
-                      {c.player}: {c.skippedLeader} → {c.joinedLeader}
-                    </div>
-                  ))}
-                </div>
-              </Expandable>
-              <div className="rounded-xl bg-surface-2/60 p-3 col-span-2">
-                <p className="text-xs text-muted">Average participants</p>
-                <p className="text-lg font-semibold tabular-nums">{avgParticipants}</p>
+          <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
+            <h2 className="font-semibold">Alliance Total</h2>
+
+            <Expandable
+              label="Damage & Rallies"
+              value={`${formatBig(totalDamage)} · ${totalRallies} rallies`}
+              open={open === "dmg"}
+              onToggle={() => toggle("dmg")}
+            >
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-muted border-b border-border">
+                      <th className="pb-2 font-medium">Name</th>
+                      <th className="pb-2 font-medium text-right">Damage</th>
+                      <th className="pb-2 font-medium text-right">Lead</th>
+                      <th className="pb-2 font-medium text-right">Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topDamage.map((u) => (
+                      <tr key={u.player} className="border-b border-border/50">
+                        <td className="py-1.5">{u.player}</td>
+                        <td className="py-1.5 text-right tabular-nums">{formatBig(u.damage)}</td>
+                        <td className="py-1.5 text-right tabular-nums">{u.led}</td>
+                        <td className="py-1.5 text-right tabular-nums">{u.joined}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </div>
+            </Expandable>
+
+            <Expandable
+              label="Violations & Cascades"
+              value={`${totalViolations} · ${totalCascades}`}
+              open={open === "viol"}
+              onToggle={() => toggle("viol")}
+            >
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-muted border-b border-border">
+                      <th className="pb-2 font-medium">Name</th>
+                      <th className="pb-2 font-medium text-right">Rally Skipped</th>
+                      <th className="pb-2 font-medium text-right">Wrong Hero</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {violList.map((v) => (
+                      <tr key={v.player} className="border-b border-border/50">
+                        <td className="py-1.5">{v.player}</td>
+                        <td className="py-1.5 text-right tabular-nums">{v.skipped}</td>
+                        <td className="py-1.5 text-right tabular-nums">{v.wrongHero}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Expandable>
+
+            <Expandable
+              label="Average participants"
+              value={avgParticipants.toString()}
+              open={open === "part"}
+              onToggle={() => toggle("part")}
+            >
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-muted border-b border-border">
+                      <th className="pb-2 font-medium">Name</th>
+                      <th className="pb-2 font-medium text-right">Hunts Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {participantsList.map((p) => (
+                      <tr key={p.player} className="border-b border-border/50">
+                        <td className="py-1.5">{p.player}</td>
+                        <td className="py-1.5 text-right tabular-nums">{p.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Expandable>
           </div>
 
           <div className="rounded-2xl border border-border bg-surface p-4">
