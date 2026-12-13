@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Upload, Lock, Loader2, BarChart3, ChevronDown } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import creatorFile from "../../creator.txt?raw";
-import textsFile from "../../config/texts.ini?raw";
 import { parseIni } from "../lib/config";
+import { t } from "../lib/i18n";
+import { useLanguage } from "../lib/language";
 
 const creator = parseIni(creatorFile);
-const texts = parseIni(textsFile);
 const UPLOAD_PASSWORD = creator.uploadpassword || creator.uploadPassword || "alohomora";
 
 const BUCKET = "hunt-data";
@@ -39,6 +39,7 @@ type Hunt = {
 };
 
 export function Analytics() {
+  const { lang } = useLanguage();
   const [hunts, setHunts] = useState<Hunt[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -59,7 +60,7 @@ export function Analytics() {
     setError(null);
     const { data, error } = await supabase.storage.from(BUCKET).download(FILE_PATH);
     if (error) {
-      setError(texts["analytics.noData"] || "No data yet.");
+      setError(t(lang, "analytics.noData"));
       setHunts([]);
       setLoading(false);
       return;
@@ -223,16 +224,16 @@ export function Analytics() {
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">
-            {texts["analytics.title"] || "Bear Hunt Analytics"}
+            {t(lang, "analytics.title")}
           </h1>
-          <p className="mt-1 text-muted">{texts["analytics.subtitle"] || ""}</p>
+          <p className="mt-1 text-muted">{t(lang, "analytics.subtitle")}</p>
         </div>
         <button
           onClick={() => setShowPassword((v) => !v)}
           className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm hover:bg-surface-2"
         >
           <Upload className="h-4 w-4" />
-          {texts["analytics.upload"] || "Upload"}
+          {t(lang, "analytics.upload")}
         </button>
       </header>
 
@@ -240,7 +241,7 @@ export function Analytics() {
         <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-medium">
             <Lock className="h-4 w-4" />
-            {texts["analytics.passwordPrompt"] || "Enter password to upload"}
+            {t(lang, "analytics.passwordPrompt")}
           </div>
           <div className="flex gap-2">
             <input
@@ -248,11 +249,11 @@ export function Analytics() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && checkPassword()}
-              placeholder={texts["analytics.passwordPlaceholder"] || "Password"}
+              placeholder={t(lang, "analytics.passwordPlaceholder")}
               className="flex-1 rounded-xl border border-border bg-bg px-3 py-2 text-sm"
             />
             <button onClick={checkPassword} className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-fg">
-              {texts["analytics.unlock"] || "Unlock"}
+              {t(lang, "analytics.unlock")}
             </button>
           </div>
         </div>
@@ -261,7 +262,7 @@ export function Analytics() {
       {passwordOk && (
         <div className="rounded-2xl border border-primary/30 bg-surface p-4">
           <label className="block text-sm font-medium mb-2">
-            {texts["analytics.selectFile"] || "Select Hunt JSON file"}
+            {t(lang, "analytics.selectFile")}
           </label>
           <input
             type="file"
@@ -272,7 +273,7 @@ export function Analytics() {
           />
           {uploading && (
             <p className="mt-2 text-sm text-muted flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> {texts["analytics.uploading"] || "Uploading…"}
+              <Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "analytics.uploading")}
             </p>
           )}
         </div>
@@ -292,10 +293,10 @@ export function Analytics() {
                 }`}
               >
                 {f === "recent"
-                  ? texts["analytics.recentHunt"] || "Recent Hunt"
+                  ? t(lang, "analytics.recentHunt")
                   : f === "last5"
-                  ? texts["analytics.last5"] || "Last 5 Hunts"
-                  : texts["analytics.last10"] || "Last 10 Hunts"}
+                  ? t(lang, "analytics.last5")
+                  : t(lang, "analytics.last10")}
               </button>
             ))}
           </div>
@@ -306,7 +307,7 @@ export function Analytics() {
                 trapFilter === "all" ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface"
               }`}
             >
-              {texts["analytics.bothTraps"] || "Both"}
+              {t(lang, "analytics.bothTraps")}
             </button>
             {(["1", "2"] as const).map((t) => (
               <button
@@ -316,12 +317,12 @@ export function Analytics() {
                   trapActive(t) ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface"
                 }`}
               >
-                {texts["analytics.trap"] || "Trap"} {t}
+                {t(lang, "analytics.trap")} {t}
               </button>
             ))}
           </div>
           <p className="text-xs text-muted">
-            {texts["analytics.showing"] || "Showing:"} {[...allowedDates].sort().reverse().map(formatShortDate).join(", ")}
+            {t(lang, "analytics.showing")} {[...allowedDates].sort().reverse().map(formatShortDate).join(", ")}
           </p>
         </div>
       )}
@@ -333,7 +334,7 @@ export function Analytics() {
       ) : hunts.length === 0 && !error ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 p-12 text-center">
           <BarChart3 className="mx-auto h-10 w-10 text-muted" />
-          <p className="mt-3 text-muted">{texts["analytics.noData"] || "No data yet."}</p>
+          <p className="mt-3 text-muted">{t(lang, "analytics.noData")}</p>
         </div>
       ) : filtered.length > 0 ? (
         <div className="space-y-6">
@@ -428,10 +429,10 @@ export function Analytics() {
           </div>
 
           <div className="rounded-2xl border border-border bg-surface p-4">
-            <h2 className="font-semibold mb-4">{texts["analytics.rallyLeaders"] || "Rally Leaders"}</h2>
+            <h2 className="font-semibold mb-4">{t(lang, "analytics.rallyLeaders")}</h2>
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
-                <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.mostSkipped"] || "Most Skipped"}</h3>
+                <h3 className="text-sm font-medium text-muted mb-3">{t(lang, "analytics.mostSkipped")}</h3>
                 <ol className="space-y-2">
                   {topSkipped.map(([name, count]) => (
                     <li key={name} className="flex items-center justify-between text-sm">
@@ -442,7 +443,7 @@ export function Analytics() {
                 </ol>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.toJoin"] || "To Join"}</h3>
+                <h3 className="text-sm font-medium text-muted mb-3">{t(lang, "analytics.toJoin")}</h3>
                 <ol className="space-y-2">
                   {topJoined.map(([name, count]) => (
                     <li key={name} className="flex items-center justify-between text-sm">

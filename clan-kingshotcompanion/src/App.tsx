@@ -4,10 +4,9 @@ import { Ledger } from "./components/Ledger";
 import { Roadmap } from "./components/Roadmap";
 import { Analytics } from "./components/Analytics";
 import creatorFile from "../creator.txt?raw";
-import textsFile from "../config/texts.ini?raw";
 import { parseIni } from "./lib/config";
 import { applyTheme } from "./lib/theme";
-import { COPY, LANGS, langMeta, type Lang } from "./lib/i18n";
+import { t, LANGS, langMeta, type Lang } from "./lib/i18n";
 import { LanguageProvider, useLanguage } from "./lib/language";
 
 type View = "home" | "bear" | "roadmap" | "analytics";
@@ -22,7 +21,6 @@ const THEMES = [
 ];
 
 const creatorRaw = parseIni(creatorFile);
-const texts = parseIni(textsFile);
 
 const creator = {
   name: creatorRaw.name || "",
@@ -46,9 +44,9 @@ function AppInner() {
   const { lang, setLang } = useLanguage();
 
   useEffect(() => {
-    document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
+    document.title = t(lang, "site.title");
     applyTheme(theme);
-  }, [theme]);
+  }, [theme, lang]);
 
   function chooseLang(next: Lang) {
     setLang(next);
@@ -114,7 +112,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
       className="mb-6 inline-flex items-center gap-2.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-base font-medium text-fg hover:bg-surface-2 transition-colors"
     >
       <ArrowLeft className="h-5 w-5" />
-      {texts["back.home"] || "Back to home"}
+      {t(lang, "back.home")}
     </button>
   );
 }
@@ -143,7 +141,7 @@ function Home({
         <div className="flex items-center justify-between">
           <div className="w-10" />
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-            {texts["app.title"] || "Kingshot Tools"}
+            {t(lang, "app.title")}
           </h1>
           <button
             onClick={() => setShowTheme(!showTheme)}
@@ -154,7 +152,7 @@ function Home({
           </button>
         </div>
         {creator.version && <p className="mt-1 text-sm text-muted">{creator.version}</p>}
-        <p className="mt-2 text-muted">{texts["app.subtitle"] || "Tools & Analytics made Simple"}</p>
+        <p className="mt-2 text-muted">{t(lang, "app.subtitle")}</p>
 
         <div className="mt-4 flex justify-center">
           <label className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
@@ -193,25 +191,25 @@ function Home({
 
       <div className="grid gap-4">
         <ToolCard
-          title={texts["menu.bear.title"] || "Bear Hunt Formation"}
-          description={texts["menu.bear.desc"] || ""}
+          title={t(lang, "menu.bear.title")}
+          description={t(lang, "menu.bear.desc")}
           icon={<Swords className="h-6 w-6" />}
           onClick={() => onNavigate("bear")}
-          badge={texts["menu.bear.badge"] || undefined}
+          badge={t(lang, "menu.bear.badge") || undefined}
         />
         <ToolCard
-          title={texts["menu.roadmap.title"] || "Kingdom Roadmap"}
-          description={texts["menu.roadmap.desc"] || ""}
+          title={t(lang, "menu.roadmap.title")}
+          description={t(lang, "menu.roadmap.desc")}
           icon={<Map className="h-6 w-6" />}
           onClick={() => onNavigate("roadmap")}
-          badge={texts["menu.roadmap.badge"] || undefined}
+          badge={t(lang, "menu.roadmap.badge") || undefined}
         />
         <ToolCard
-          title={texts["menu.analytics.title"] || "Bear Hunt Analytics"}
-          description={texts["menu.analytics.desc"] || ""}
+          title={t(lang, "menu.analytics.title")}
+          description={t(lang, "menu.analytics.desc")}
           icon={<BarChart3 className="h-6 w-6" />}
           onClick={() => onNavigate("analytics")}
-          badge={texts["menu.analytics.badge"] || undefined}
+          badge={t(lang, "menu.analytics.badge") || undefined}
         />
       </div>
     </div>
