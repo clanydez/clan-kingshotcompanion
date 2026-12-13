@@ -7,7 +7,8 @@ import creatorFile from "../creator.txt?raw";
 import textsFile from "../config/texts.ini?raw";
 import { parseIni } from "./lib/config";
 import { applyTheme } from "./lib/theme";
-import { COPY, LANGS, detectLang, langMeta, saveLang, type Lang } from "./lib/i18n";
+import { COPY, LANGS, langMeta, type Lang } from "./lib/i18n";
+import { LanguageProvider, useLanguage } from "./lib/language";
 
 type View = "home" | "bear" | "roadmap" | "analytics";
 
@@ -31,25 +32,27 @@ const creator = {
 };
 
 export default function App() {
+  return (
+    <LanguageProvider>
+      <AppInner />
+    </LanguageProvider>
+  );
+}
+
+function AppInner() {
   const [view, setView] = useState<View>("home");
   const [theme, setTheme] = useState(THEMES[0].color);
-  const [lang, setLang] = useState<Lang>("en");
   const [showTheme, setShowTheme] = useState(false);
+  const { lang, setLang } = useLanguage();
 
   useEffect(() => {
     document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
     applyTheme(theme);
   }, [theme]);
 
-  useEffect(() => {
-    setLang(detectLang());
-  }, []);
-
   function chooseLang(next: Lang) {
     setLang(next);
-    saveLang(next);
     const meta = langMeta(next);
-    document.documentElement.lang = next;
     document.documentElement.dir = meta.dir;
   }
 
