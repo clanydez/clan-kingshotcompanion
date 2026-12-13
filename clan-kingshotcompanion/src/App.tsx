@@ -1,13 +1,23 @@
 import { useState, useEffect, type ReactNode } from "react";
-import { ArrowLeft, BarChart3, Map, Swords } from "lucide-react";
+import { ArrowLeft, BarChart3, Map, Palette, Swords } from "lucide-react";
 import { Ledger } from "./components/Ledger";
 import { Roadmap } from "./components/Roadmap";
 import { Analytics } from "./components/Analytics";
 import creatorFile from "../creator.txt?raw";
 import textsFile from "../config/texts.ini?raw";
 import { parseIni } from "./lib/config";
+import { COPY, LANGS, detectLang, langMeta, saveLang, type Lang } from "./lib/i18n";
 
 type View = "home" | "bear" | "roadmap" | "analytics";
+
+const THEMES = [
+  { id: "crimson", color: "#d64545", label: "Crimson" },
+  { id: "amber", color: "#f59e0b", label: "Amber" },
+  { id: "emerald", color: "#10b981", label: "Emerald" },
+  { id: "sky", color: "#0ea5e9", label: "Sky" },
+  { id: "violet", color: "#8b5cf6", label: "Violet" },
+  { id: "rose", color: "#f43f5e", label: "Rose" },
+];
 
 const creatorRaw = parseIni(creatorFile);
 const texts = parseIni(textsFile);
@@ -21,15 +31,41 @@ const creator = {
 
 export default function App() {
   const [view, setView] = useState<View>("home");
+  const [theme, setTheme] = useState(THEMES[0].color);
+  const [lang, setLang] = useState<Lang>("en");
+  const [showTheme, setShowTheme] = useState(false);
 
   useEffect(() => {
     document.title = texts["site.title"] || texts["app.title"] || "Kingshot Tools";
+    document.documentElement.style.setProperty("--color-primary", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    setLang(detectLang());
   }, []);
+
+  function chooseLang(next: Lang) {
+    setLang(next);
+    saveLang(next);
+    const meta = langMeta(next);
+    document.documentElement.lang = next;
+    document.documentElement.dir = meta.dir;
+  }
 
   return (
     <>
       <main className="mx-auto w-full max-w-xl px-4 py-8 pb-28 sm:py-12 sm:pb-28">
-        {view === "home" && <Home onNavigate={setView} />}
+        {view === "home" && (
+          <Home
+            onNavigate={setView}
+            theme={theme}
+            setTheme={setTheme}
+            showTheme={showTheme}
+            setShowTheme={setShowTheme}
+            lang={lang}
+            onLang={chooseLang}
+          />
+        )}
         {view === "bear" && (
           <>
             <BackButton onClick={() => setView("home")} />
@@ -79,39 +115,99 @@ function BackButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function Home({ onNavigate }: { onNavigate: (v: View) => void }) {
+function Home({
+  onNavigate,
+  theme,
+  setTheme,
+  showTheme,
+  setShowTheme,
+  lang,
+  onLang,
+}: {
+  onNavigate: (v: View) => void;
+  theme: string;
+  setTheme: (c: string) => void;
+  showTheme: boolean;
+  setShowTheme: (v: boolean) => void;
+  lang: Lang;
+  onLang: (l: Lang) => void;
+}) {
+  const t = COPY[lang];
   return (
     <div className="space-y-8">
       <header className="text-center">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          {texts["app.title"] || texts["site.title"] || "Kingshot Tools"}
-        </h1>
-        {creator.version && (
-          <p className="mt-1 text-sm text-muted">{creator.version}</p>
-        )}
-        <p className="mt-2 text-muted">{texts["app.subtitle"] || "Choose a tool to get started"}</p>
+        <div className="flex items-center justify-between">
+          <div className="w-10" />
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+            {texts["app.title"] || "Kingshot Tools"}
+          </h1>
+          <button
+            onClick={() => setShowTheme(!showTheme)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface hover:bg-surface-2"
+            aria-label="Theme"
+          >
+            <Palette className="h-5 w-5" style={{ color: theme }} />
+          </button>
+        </div>
+        {creator.version && <p className="mt-1 text-sm text-muted">{creator.version}</p>}
+        <p className="mt-2 text-muted">{texts["app.subtitle"] || "Tools & Analytics made Simple"}</p>
+
+        <div className="mt-4 flex justify-center">
+          <label className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+            <span className="text-muted">{t.language}</span>
+            <select
+              value={lang}
+              onChange={(e) => onLang(e.target.value as Lang)}
+              className="bg-transparent text-fg outline-none"
+            >
+              {LANGS.map((item) => (
+                <option key={item.code} value={item.code} className="bg-surface text-fg">
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </header>
+
+      {showTheme && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {THEMES.map((th) => (
+            <button
+              key={th.id}
+              onClick={() => setTheme(th.color)}
+              className={`h-10 w-10 rounded-full border-2 transition ${
+                theme === th.color ? "border-fg scale-110" : "border-transparent"
+              }`}
+              style={{ background: th.color }}
+              aria-label={th.label}
+              title={th.label}
+            />
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-4">
         <ToolCard
           title={texts["menu.bear.title"] || "Bear Hunt Formation"}
-          description={texts["menu.bear.desc"] || "Plan bear hunt marches, rally leaders, and troop ratios."}
+          description={texts["menu.bear.desc"] || ""}
           icon={<Swords className="h-6 w-6" />}
           onClick={() => onNavigate("bear")}
+          badge={texts["menu.bear.badge"] || undefined}
         />
         <ToolCard
           title={texts["menu.roadmap.title"] || "Kingdom Roadmap"}
-          description={texts["menu.roadmap.desc"] || "See your kingdom’s timeline: hero generations, Truegold, events, and more."}
+          description={texts["menu.roadmap.desc"] || ""}
           icon={<Map className="h-6 w-6" />}
           onClick={() => onNavigate("roadmap")}
-          badge={texts["menu.roadmap.badge"] || "Work in Progress"}
+          badge={texts["menu.roadmap.badge"] || undefined}
         />
         <ToolCard
           title={texts["menu.analytics.title"] || "Bear Hunt Analytics"}
-          description={texts["menu.analytics.desc"] || "Analytics and insights for bear hunts."}
+          description={texts["menu.analytics.desc"] || ""}
           icon={<BarChart3 className="h-6 w-6" />}
           onClick={() => onNavigate("analytics")}
-          badge={texts["menu.analytics.badge"] || "Work in Progress"}
+          badge={texts["menu.analytics.badge"] || undefined}
         />
       </div>
     </div>
@@ -148,8 +244,9 @@ function ToolCard({
             </span>
           )}
         </div>
-        <p className="mt-1 text-sm text-muted">{description}</p>
+        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       </div>
     </button>
   );
 }
+

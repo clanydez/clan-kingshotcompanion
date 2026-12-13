@@ -10,7 +10,7 @@ export default {
         fg: "#f7eeed",
         muted: "#c4a3a6",
         border: "#3f2428",
-        primary: "#d64545",
+        primary: "var(--color-primary)",
         "primary-fg": "#1a0808",
         infantry: "#f0d0cc",
         cavalry: "#e15b56",

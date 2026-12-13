@@ -2,8 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
-  color-scheme: dark;
+:root {
+  --color-primary: #d64545;
+}
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
