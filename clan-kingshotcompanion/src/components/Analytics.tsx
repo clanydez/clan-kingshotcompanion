@@ -228,7 +228,7 @@ export function Analytics() {
           <p className="mt-1 text-muted">{texts["analytics.subtitle"] || ""}</p>
         </div>
         <button
-          onClick={() => setShowPassword(true)}
+          onClick={() => setShowPassword((v) => !v)}
           className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm hover:bg-surface-2"
         >
           <Upload className="h-4 w-4" />
