@@ -17,25 +17,32 @@ function formatShortDate(isoDate: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-type CascadeEvent = {
+function formatBig(n: number): string {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  return n.toLocaleString();
+}
+
+type Hunt = {
   hunt: string;
   trap: number;
-  player: string;
-  skippedLeader: string;
-  joinedLeader: string;
-  secondsLeft: number;
-  filledAnyway: boolean;
+  totalDamage: number;
+  fought: number;
+  rallyCount: number;
+  violationCount: number;
+  cascadeCount: number;
+  cascades: { player: string; skippedLeader: string; joinedLeader: string }[];
 };
 
 export function Analytics() {
-  const [cascades, setCascades] = useState<CascadeEvent[]>([]);
+  const [hunts, setHunts] = useState<Hunt[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordOk, setPasswordOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"recent" | "last5">("recent");
+  const [filter, setFilter] = useState<"recent" | "last5" | "last10">("recent");
   const [trapFilter, setTrapFilter] = useState<"all" | "1" | "2">("all");
 
   useEffect(() => {
@@ -48,28 +55,30 @@ export function Analytics() {
     const { data, error } = await supabase.storage.from(BUCKET).download(FILE_PATH);
     if (error) {
       setError("No data yet. Upload a JSON file to get started.");
-      setCascades([]);
+      setHunts([]);
       setLoading(false);
       return;
     }
     try {
       const text = await data.text();
       const json = JSON.parse(text);
-      const events: CascadeEvent[] = [];
-      for (const hunt of json.hunts || []) {
-        for (const c of hunt.cascade || []) {
-          events.push({
-            hunt: hunt.hunt || "",
-            trap: hunt.trap || 0,
-            player: c.player || "",
-            skippedLeader: c.skippedLeader || "",
-            joinedLeader: c.joinedLeader || "",
-            secondsLeft: c.secondsLeft || 0,
-            filledAnyway: !!c.filledAnyway,
-          });
-        }
-      }
-      setCascades(events);
+      const parsed: Hunt[] = (json.hunts || []).map((h: Record<string, unknown>) => ({
+        hunt: String(h.hunt || ""),
+        trap: Number(h.trap) || 0,
+        totalDamage: Number(h.totalDamage) || 0,
+        fought: Number(h.fought) || 0,
+        rallyCount: Array.isArray(h.rallies) ? h.rallies.length : 0,
+        violationCount: Array.isArray(h.violations) ? h.violations.length : 0,
+        cascadeCount: Array.isArray(h.cascade) ? h.cascade.length : 0,
+        cascades: Array.isArray(h.cascade)
+          ? h.cascade.map((c: Record<string, unknown>) => ({
+              player: String(c.player || ""),
+              skippedLeader: String(c.skippedLeader || ""),
+              joinedLeader: String(c.joinedLeader || ""),
+            }))
+          : [],
+      }));
+      setHunts(parsed);
     } catch {
       setError("Could not read the uploaded file.");
     }
@@ -90,11 +99,9 @@ export function Analytics() {
     if (!file) return;
     setUploading(true);
     setError(null);
-
     const { error } = await supabase.storage
       .from(BUCKET)
       .upload(FILE_PATH, file, { upsert: true, contentType: "application/json" });
-
     if (error) {
       setError("Upload failed: " + error.message);
     } else {
@@ -104,25 +111,37 @@ export function Analytics() {
     setPasswordOk(false);
   }
 
-  const huntDates = [...new Set(cascades.map((c) => c.hunt?.slice(0, 10)).filter(Boolean))].sort().reverse();
+  const huntDates = [...new Set(hunts.map((h) => h.hunt.slice(0, 10)).filter(Boolean))].sort().reverse();
   const recentDate = huntDates[0];
-  const last5Dates = new Set(huntDates.slice(0, 5));
+  const dateLimit = filter === "recent" ? 1 : filter === "last5" ? 5 : 10;
+  const allowedDates = new Set(huntDates.slice(0, dateLimit));
 
-  const filtered = cascades.filter((c) => {
-    const date = c.hunt?.slice(0, 10);
-    const matchesHunt = filter === "recent" ? date === recentDate : last5Dates.has(date);
-    const matchesTrap = trapFilter === "all" || String(c.trap) === trapFilter;
+  const filteredHunts = hunts.filter((h) => {
+    const date = h.hunt.slice(0, 10);
+    const matchesHunt = allowedDates.has(date);
+    const matchesTrap = trapFilter === "all" || String(h.trap) === trapFilter;
     return matchesHunt && matchesTrap;
   });
 
+  const totalDamage = filteredHunts.reduce((s, h) => s + h.totalDamage, 0);
+  const totalRallies = filteredHunts.reduce((s, h) => s + h.rallyCount, 0);
+  const totalViolations = filteredHunts.reduce((s, h) => s + h.violationCount, 0);
+  const totalCascades = filteredHunts.reduce((s, h) => s + h.cascadeCount, 0);
+  const totalFought = filteredHunts.reduce((s, h) => s + h.fought, 0);
+  const huntCount = filteredHunts.length;
+
   const skippedCount: Record<string, number> = {};
   const joinedCount: Record<string, number> = {};
-  filtered.forEach((c) => {
-    if (c.skippedLeader) skippedCount[c.skippedLeader] = (skippedCount[c.skippedLeader] || 0) + 1;
-    if (c.joinedLeader) joinedCount[c.joinedLeader] = (joinedCount[c.joinedLeader] || 0) + 1;
+  filteredHunts.forEach((h) => {
+    h.cascades.forEach((c) => {
+      if (c.skippedLeader) skippedCount[c.skippedLeader] = (skippedCount[c.skippedLeader] || 0) + 1;
+      if (c.joinedLeader) joinedCount[c.joinedLeader] = (joinedCount[c.joinedLeader] || 0) + 1;
+    });
   });
   const topSkipped = Object.entries(skippedCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const topJoined = Object.entries(joinedCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  const trapActive = (t: "1" | "2") => trapFilter === "all" || trapFilter === t;
 
   return (
     <div className="space-y-8">
@@ -166,9 +185,7 @@ export function Analytics() {
 
       {passwordOk && (
         <div className="rounded-2xl border border-primary/30 bg-surface p-4">
-          <label className="block text-sm font-medium mb-2">
-            {texts["analytics.selectFile"] || "Select JSON file"}
-          </label>
+          <label className="block text-sm font-medium mb-2">Select JSON file</label>
           <input
             type="file"
             accept=".json,application/json"
@@ -178,7 +195,7 @@ export function Analytics() {
           />
           {uploading && (
             <p className="mt-2 text-sm text-muted flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> {texts["analytics.uploading"] || "Uploading…"}
+              <Loader2 className="h-4 w-4 animate-spin" /> Uploading…
             </p>
           )}
         </div>
@@ -186,44 +203,50 @@ export function Analytics() {
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
-      {cascades.length > 0 && (
+      {hunts.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setFilter("recent")}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                filter === "recent" ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-surface-2"
-              }`}
-            >
-              {texts["analytics.recentHunt"] || "Recent Hunt"}
-            </button>
-            <button
-              onClick={() => setFilter("last5")}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                filter === "last5" ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-surface-2"
-              }`}
-            >
-              {texts["analytics.last5"] || "Last 5 Hunts"}
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(["all", "1", "2"] as const).map((t) => (
+            {(["recent", "last5", "last10"] as const).map((f) => (
               <button
-                key={t}
-                onClick={() => setTrapFilter(t)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
-                  trapFilter === t ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface hover:bg-surface-2"
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                  filter === f ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-surface-2"
                 }`}
               >
-                {t === "all" ? (texts["analytics.bothTraps"] || "Both Traps") : `${texts["analytics.trap"] || "Trap"} ${t}`}
+                {f === "recent" ? "Recent Hunt" : f === "last5" ? "Last 5 Hunts" : "Last 10 Hunts"}
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setTrapFilter("all")}
+              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                trapFilter === "all" ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface hover:bg-surface-2"
+              }`}
+            >
+              Both
+            </button>
+            <button
+              onClick={() => setTrapFilter("1")}
+              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                trapActive("1") ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface hover:bg-surface-2"
+              }`}
+            >
+              Trap 1
+            </button>
+            <button
+              onClick={() => setTrapFilter("2")}
+              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                trapActive("2") ? "bg-primary/20 text-primary border border-primary/40" : "border border-border bg-surface hover:bg-surface-2"
+              }`}
+            >
+              Trap 2
+            </button>
+          </div>
           {recentDate && (
             <p className="text-xs text-muted">
-              {filter === "recent"
-                ? `${texts["analytics.showing"] || "Showing:"} ${formatShortDate(recentDate)}`
-                : `${texts["analytics.showingLast5"] || "Showing last 5 hunts"} (${[...last5Dates].sort().reverse().map(formatShortDate).join(", ")})`}
+              Showing: {[...allowedDates].sort().reverse().map(formatShortDate).join(", ")}
             </p>
           )}
         </div>
@@ -233,18 +256,30 @@ export function Analytics() {
         <div className="flex items-center gap-2 text-muted">
           <Loader2 className="h-5 w-5 animate-spin" /> Loading stats…
         </div>
-      ) : cascades.length === 0 && !error ? (
+      ) : hunts.length === 0 && !error ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface/50 p-12 text-center">
           <BarChart3 className="mx-auto h-10 w-10 text-muted" />
-          <p className="mt-3 text-muted">{texts["analytics.noData"] || "No data yet. Upload a JSON file."}</p>
+          <p className="mt-3 text-muted">No data yet. Upload a JSON file.</p>
         </div>
-      ) : filtered.length > 0 ? (
+      ) : filteredHunts.length > 0 ? (
         <div className="space-y-6">
           <div className="rounded-2xl border border-border bg-surface p-4">
-            <h2 className="font-semibold mb-4">{texts["analytics.rallyLeaders"] || "Rally Leaders"}</h2>
+            <h2 className="font-semibold mb-3">Total</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <TotalItem label="Damage" value={formatBig(totalDamage)} />
+              <TotalItem label="Rallies" value={totalRallies.toLocaleString()} />
+              <TotalItem label="Violations" value={totalViolations.toLocaleString()} />
+              <TotalItem label="Cascades" value={totalCascades.toLocaleString()} />
+              <TotalItem label="Participants" value={totalFought.toLocaleString()} />
+              <TotalItem label="Hunts" value={huntCount.toString()} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <h2 className="font-semibold mb-4">Rally Leaders</h2>
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
-                <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.mostSkipped"] || "Most Skipped"}</h3>
+                <h3 className="text-sm font-medium text-muted mb-3">Most Skipped</h3>
                 <ol className="space-y-2">
                   {topSkipped.map(([name, count], i) => (
                     <li key={name} className="flex items-center justify-between text-sm">
@@ -258,7 +293,7 @@ export function Analytics() {
                 </ol>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-muted mb-3">{texts["analytics.toJoin"] || "To Join"}</h3>
+                <h3 className="text-sm font-medium text-muted mb-3">To Join</h3>
                 <ol className="space-y-2">
                   {topJoined.map(([name, count], i) => (
                     <li key={name} className="flex items-center justify-between text-sm">
@@ -273,9 +308,17 @@ export function Analytics() {
               </div>
             </div>
           </div>
-          <p className="text-center text-xs text-muted">Showing {filtered.length} cascade events</p>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function TotalItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-surface-2/60 p-3">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
