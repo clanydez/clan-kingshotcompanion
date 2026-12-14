@@ -12,9 +12,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
 
   useEffect(() => {
-    const initial = detectLang();
-    setLangState(initial);
-    document.documentElement.lang = initial;
+    setLangState(detectLang());
   }, []);
 
   function setLang(next: Lang) {
@@ -28,9 +26,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 export function useLanguage() {
   const ctx = useContext(LangContext);
-  if (!ctx) {
-    // Fallback if used outside provider (shouldn't happen)
-    return { lang: "en" as Lang, setLang: () => {} };
-  }
+  if (!ctx) throw new Error("useLanguage must be used inside LanguageProvider");
   return ctx;
 }
